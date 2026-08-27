@@ -3,3 +3,12 @@ build/
 out/
 .idea/
 *.iml
+
+# 민감 정보 — 실키는 어떤 형태로도 커밋하지 않는다
+.env
+.env.*
+*.pem
+*.p12
+application-local.yml
+application-secret.yml
+secrets/
