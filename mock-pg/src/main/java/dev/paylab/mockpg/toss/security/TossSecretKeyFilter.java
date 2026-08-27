@@ -1,6 +1,6 @@
-package dev.paylab.mockpg.api;
+package dev.paylab.mockpg.toss.security;
 
-import dev.paylab.mockpg.domain.PgErrorCode;
+import dev.paylab.mockpg.toss.error.TossErrorCode;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -14,7 +14,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 // 토스 방식 그대로: Authorization: Basic base64("{secretKey}:")
 // 목 서버는 테스트 키(sk_test_*)만 받는다. 라이브 키가 들어오면 사고 방지를 위해 거절한다.
 @Component
-public class SecretKeyFilter extends OncePerRequestFilter {
+public class TossSecretKeyFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
@@ -44,9 +44,9 @@ public class SecretKeyFilter extends OncePerRequestFilter {
     }
 
     private void reject(HttpServletResponse response) throws IOException {
-        response.setStatus(PgErrorCode.UNAUTHORIZED_KEY.httpStatus);
+        response.setStatus(TossErrorCode.UNAUTHORIZED_KEY.httpStatus);
         response.setContentType("application/json;charset=UTF-8");
         response.getWriter().write("{\"code\":\"UNAUTHORIZED_KEY\",\"message\":\""
-                + PgErrorCode.UNAUTHORIZED_KEY.message + "\"}");
+                + TossErrorCode.UNAUTHORIZED_KEY.message + "\"}");
     }
 }

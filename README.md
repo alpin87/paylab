@@ -22,6 +22,25 @@
 - [ ] A3 장애 주입 (응답 지연·5xx·타임아웃 후 성공)
 - [ ] A4 Testcontainers 모듈
 
+## 구조 규약
+
+PG사 단위 패키지 아래 MVC 레이어를 둔다. 새 결제사는 같은 모양의 패키지를 추가한다.
+
+```
+mock-pg/src/main/java/dev/paylab/mockpg/
+├─ common/            # PG 공통 (Clock 등). 에러 포맷은 PG마다 달라 공통에 두지 않는다
+└─ toss/              # PG사 = 패키지. kakaopay/ nicepay/ 등이 늘어나는 자리
+   ├─ controller/     # 엔드포인트 + 예외 → 규격 에러 응답
+   ├─ service/        # 승인·취소 규칙
+   ├─ repository/     # 저장 + paymentKey 단위 원자 연산(compute)
+   ├─ domain/         # Payment, Cancel, PaymentStatus
+   ├─ dto/            # 요청 레코드
+   └─ security/       # 해당 PG 고유 인증 방식
+```
+
+엔드포인트 경로는 실제 PG와 동일하게 유지한다. 목을 쓰는 쪽은 base URL 만 바꾸면 된다.
+경로가 겹치는 PG가 들어오면 그때 프로파일별 포트 분리로 푼다.
+
 ## 실행
 
 ```bash

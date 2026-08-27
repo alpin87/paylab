@@ -1,4 +1,4 @@
-package dev.paylab.mockpg.domain;
+package dev.paylab.mockpg.toss.domain;
 
 import java.time.OffsetDateTime;
 import java.util.List;

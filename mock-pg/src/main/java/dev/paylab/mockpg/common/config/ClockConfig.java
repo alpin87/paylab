@@ -1,4 +1,4 @@
-package dev.paylab.mockpg.api;
+package dev.paylab.mockpg.common.config;
 
 import java.time.Clock;
 import java.time.ZoneId;

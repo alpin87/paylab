@@ -1,4 +1,4 @@
-package dev.paylab.mockpg;
+package dev.paylab.mockpg.toss;
 
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -6,8 +6,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import dev.paylab.mockpg.api.SecretKeyFilter;
-import dev.paylab.mockpg.domain.PaymentStore;
+import dev.paylab.mockpg.toss.repository.TossPaymentRepository;
+import dev.paylab.mockpg.toss.security.TossSecretKeyFilter;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import org.junit.jupiter.api.BeforeEach;
@@ -20,7 +20,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
 @SpringBootTest
-class PaymentApiTest {
+class TossPaymentApiTest {
 
     static final String AUTH =
             "Basic " + Base64.getEncoder().encodeToString("sk_test_paylab:".getBytes(StandardCharsets.UTF_8));
@@ -31,17 +31,17 @@ class PaymentApiTest {
     WebApplicationContext context;
 
     @Autowired
-    SecretKeyFilter secretKeyFilter;
+    TossSecretKeyFilter secretKeyFilter;
 
     @Autowired
-    PaymentStore store;
+    TossPaymentRepository repository;
 
     @BeforeEach
     void setUp() {
         mvc = MockMvcBuilders.webAppContextSetup(context)
                 .addFilters(secretKeyFilter)
                 .build();
-        store.clear();
+        repository.clear();
     }
 
     private org.springframework.test.web.servlet.ResultActions confirm(String paymentKey, String orderId, long amount)
