@@ -6,6 +6,7 @@ import dev.paylab.mockpg.toss.dto.ConfirmRequest;
 import dev.paylab.mockpg.toss.error.TossErrorCode;
 import dev.paylab.mockpg.toss.error.TossException;
 import dev.paylab.mockpg.toss.service.TossPaymentService;
+import dev.paylab.mockpg.toss.service.TossWebhookDispatcher;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -18,9 +19,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class TossPaymentController {
 
     private final TossPaymentService service;
+    private final TossWebhookDispatcher webhookDispatcher;
 
-    public TossPaymentController(TossPaymentService service) {
+    public TossPaymentController(TossPaymentService service, TossWebhookDispatcher webhookDispatcher) {
         this.service = service;
+        this.webhookDispatcher = webhookDispatcher;
     }
 
     @PostMapping("/v1/payments/confirm")
@@ -29,7 +32,9 @@ public class TossPaymentController {
                 || request.amount() == null || request.amount() <= 0) {
             throw new TossException(TossErrorCode.INVALID_REQUEST);
         }
-        return service.confirm(request.paymentKey(), request.orderId(), request.amount());
+        Payment payment = service.confirm(request.paymentKey(), request.orderId(), request.amount());
+        webhookDispatcher.paymentChanged(payment);
+        return payment;
     }
 
     @PostMapping("/v1/payments/{paymentKey}/cancel")
@@ -37,7 +42,9 @@ public class TossPaymentController {
         if (request.cancelReason() == null || request.cancelReason().isBlank()) {
             throw new TossException(TossErrorCode.INVALID_REQUEST);
         }
-        return service.cancel(paymentKey, request.cancelReason(), request.cancelAmount());
+        Payment payment = service.cancel(paymentKey, request.cancelReason(), request.cancelAmount());
+        webhookDispatcher.paymentChanged(payment);
+        return payment;
     }
 
     @GetMapping("/v1/payments/{paymentKey}")
