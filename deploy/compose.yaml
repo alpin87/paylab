@@ -1,0 +1,80 @@
+# mock-pg 블루-그린 배포 (UGREEN DXP2800 / UGOS Pro Docker Compose 기준)
+#
+# 같은 이미지를 blue·green 두 서비스로 띄우고, 프록시가 그중 하나만 바라본다.
+# 전환은 deploy/switch.sh 가 담당한다 — 새 색을 띄우고 헬스가 통과한 뒤에만 프록시를 돌린다.
+#
+# 하드웨어 전제: N100 4코어 / RAM 8GB. UGOS Pro 와 다른 컨테이너 몫을 남겨야 하므로
+# 두 색이 동시에 떠 있는 순간에도 합계가 2GB 를 넘지 않게 잡았다.
+
+services:
+  mock-pg-blue:
+    image: ${IMAGE:-ghcr.io/alpin87/paylab-mock-pg}:${IMAGE_TAG_BLUE:-latest}
+    container_name: mock-pg-blue
+    restart: unless-stopped
+    environment:
+      APP_NAME: mock-pg-blue
+      SERVER_PORT: "8090"
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:18090}
+      STORE_CAPACITY: ${STORE_CAPACITY:-10000}
+      TOMCAT_MAX_THREADS: ${TOMCAT_MAX_THREADS:-50}
+      TOSS_ACCEPTED_KEY_PREFIX: ${TOSS_ACCEPTED_KEY_PREFIX:-sk_test_}
+      KAKAO_ACCEPTED_KEY_PREFIX: ${KAKAO_ACCEPTED_KEY_PREFIX:-DEV}
+      JAVA_OPTS: ${JAVA_OPTS:--XX:MaxRAMPercentage=70 -XX:+UseSerialGC -XX:MaxMetaspaceSize=128m -Xss512k}
+    deploy:
+      resources:
+        limits:
+          memory: ${APP_MEMORY_LIMIT:-768m}
+          cpus: ${APP_CPU_LIMIT:-2.0}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://localhost:8090/actuator/health"]
+      interval: 15s
+      timeout: 3s
+      start_period: 40s
+      retries: 3
+
+  mock-pg-green:
+    image: ${IMAGE:-ghcr.io/alpin87/paylab-mock-pg}:${IMAGE_TAG_GREEN:-latest}
+    container_name: mock-pg-green
+    restart: unless-stopped
+    environment:
+      APP_NAME: mock-pg-green
+      SERVER_PORT: "8090"
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:18090}
+      STORE_CAPACITY: ${STORE_CAPACITY:-10000}
+      TOMCAT_MAX_THREADS: ${TOMCAT_MAX_THREADS:-50}
+      TOSS_ACCEPTED_KEY_PREFIX: ${TOSS_ACCEPTED_KEY_PREFIX:-sk_test_}
+      KAKAO_ACCEPTED_KEY_PREFIX: ${KAKAO_ACCEPTED_KEY_PREFIX:-DEV}
+      JAVA_OPTS: ${JAVA_OPTS:--XX:MaxRAMPercentage=70 -XX:+UseSerialGC -XX:MaxMetaspaceSize=128m -Xss512k}
+    deploy:
+      resources:
+        limits:
+          memory: ${APP_MEMORY_LIMIT:-768m}
+          cpus: ${APP_CPU_LIMIT:-2.0}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://localhost:8090/actuator/health"]
+      interval: 15s
+      timeout: 3s
+      start_period: 40s
+      retries: 3
+
+  proxy:
+    image: nginx:1.27-alpine
+    container_name: mock-pg-proxy
+    restart: unless-stopped
+    # UGOS Pro 가 9999·9443 을 쓰므로 그 밖의 포트를 쓴다
+    ports:
+      - "${PUBLIC_PORT:-18090}:80"
+    environment:
+      # switch.sh 가 이 값을 바꿔 재기동하면 트래픽이 옮겨간다
+      ACTIVE_UPSTREAM: ${ACTIVE_UPSTREAM:-mock-pg-blue}
+      PROXY_READ_TIMEOUT: ${PROXY_READ_TIMEOUT:-120s}
+      # 이 둘만 치환한다 — 필터가 없으면 envsubst 가 $host 같은 nginx 변수까지 건드린다
+      NGINX_ENVSUBST_FILTER: "ACTIVE_UPSTREAM|PROXY_READ_TIMEOUT"
+    volumes:
+      - ./nginx.conf.template:/etc/nginx/templates/default.conf.template:ro
+    depends_on:
+      - mock-pg-blue
+    deploy:
+      resources:
+        limits:
+          memory: 64m

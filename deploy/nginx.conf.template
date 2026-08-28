@@ -1,0 +1,24 @@
+# nginx 공식 이미지는 시작 시 /etc/nginx/templates/*.template 의 환경변수를 치환한다.
+# ACTIVE_UPSTREAM 이 blue/green 중 활성 컨테이너 이름이다.
+
+upstream mockpg {
+    server ${ACTIVE_UPSTREAM}:8090;
+}
+
+server {
+    listen 80;
+
+    # 장애 주입(RESPONSE_DELAY)과 타임아웃 시나리오가 프록시에서 먼저 끊기면
+    # 목의 존재 이유가 사라진다. 목 자신의 응답 지연보다 넉넉하게 잡는다.
+    proxy_read_timeout ${PROXY_READ_TIMEOUT};
+    proxy_send_timeout ${PROXY_READ_TIMEOUT};
+
+    location / {
+        proxy_pass http://mockpg;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        # 응답을 버퍼링하면 목이 만든 지연·유실 시나리오가 프록시에서 뭉개진다
+        proxy_buffering off;
+    }
+}

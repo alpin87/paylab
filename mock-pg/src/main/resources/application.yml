@@ -1,2 +1,53 @@
+# 배포 환경(나스 컨테이너 등)에서 전부 환경변수로 덮어쓸 수 있게 둔다.
+# 형식: ${ENV_NAME:기본값}
 server:
-  port: 8090
+  port: ${SERVER_PORT:8090}
+  shutdown: graceful
+  tomcat:
+    # 저사양 상시 구동을 가정한 값. 장애 주입(RESPONSE_DELAY)이 워커 스레드를 붙잡으므로
+    # 스레드 수는 코어 수보다 넉넉해야 하지만, 무한정 늘리면 메모리를 먹는다.
+    threads:
+      max: ${TOMCAT_MAX_THREADS:50}
+      min-spare: ${TOMCAT_MIN_SPARE_THREADS:5}
+    accept-count: ${TOMCAT_ACCEPT_COUNT:100}
+
+spring:
+  application:
+    name: ${APP_NAME:mock-pg}
+  lifecycle:
+    timeout-per-shutdown-phase: ${SHUTDOWN_TIMEOUT:20s}
+
+mockpg:
+  # 목이 바깥에 알려주는 자기 주소. 카카오 ready 응답의 next_redirect_* 가 이 주소로 나간다.
+  # 프록시·터널 뒤에 있으면 내부 포트가 아니라 공개 주소를 넣어야 결제창이 열린다.
+  public-base-url: ${PUBLIC_BASE_URL:http://localhost:8090}
+  store:
+    # 상시 구동 시 결제가 무한히 쌓이지 않도록 상한을 둔다 (초과 시 오래된 것부터 폐기)
+    capacity: ${STORE_CAPACITY:10000}
+  toss:
+    # 목이 받아들일 테스트 키 접두어. 실키가 목으로 흘러드는 사고를 막는 장치라
+    # 라이브 키 접두어를 여기에 넣지 않는다.
+    accepted-key-prefix: ${TOSS_ACCEPTED_KEY_PREFIX:sk_test_}
+  kakao:
+    accepted-key-prefix: ${KAKAO_ACCEPTED_KEY_PREFIX:DEV}
+
+logging:
+  level:
+    root: ${LOG_LEVEL_ROOT:WARN}
+    # 목의 흐름 로그. 데모를 눌러보며 터미널로 따라갈 수 있게 기본 INFO.
+    flow: ${LOG_LEVEL_FLOW:INFO}
+    org.springframework.boot: INFO
+    dev.paylab: INFO
+  pattern:
+    # 흐름을 눈으로 좇는 것이 목적이라 클래스명·스레드는 빼고 시각과 내용만 남긴다
+    console: "%clr(%d{HH:mm:ss.SSS}){faint} %m%n"
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: ${ACTUATOR_ENDPOINTS:health}
+  endpoint:
+    health:
+      probes:
+        enabled: true

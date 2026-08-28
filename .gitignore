@@ -4,9 +4,15 @@ out/
 .idea/
 *.iml
 
+# 로컬 작업 도구 상태 — 저장소에 올리지 않는다
+.omc/
+docs/superpowers/
+
 # 민감 정보 — 실키는 어떤 형태로도 커밋하지 않는다
 .env
 .env.*
+!.env.example
+deploy/.env
 *.pem
 *.p12
 application-local.yml
