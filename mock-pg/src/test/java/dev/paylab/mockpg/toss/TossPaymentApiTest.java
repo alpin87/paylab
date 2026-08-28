@@ -119,6 +119,27 @@ class TossPaymentApiTest {
     }
 
     @Test
+    void 이미_취소된_결제의_재취소는_NOT_CANCELABLE_PAYMENT() throws Exception {
+        // 금액 문제가 아니라 결제 상태의 문제라 코드가 다르다.
+        // 토스 문서가 상충하는 지점이라 근거는 toss/GUIDE.md 에 기록돼 있다.
+        confirm("pay_rc", "order_rc", 5000).andExpect(status().isOk());
+        mvc.perform(post("/v1/payments/pay_rc/cancel")
+                        .header("Authorization", AUTH)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"cancelReason\":\"전액 취소\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELED"));
+
+        mvc.perform(post("/v1/payments/pay_rc/cancel")
+                        .header("Authorization", AUTH)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"cancelReason\":\"또 취소\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("NOT_CANCELABLE_PAYMENT"))
+                .andExpect(jsonPath("$.message").value("취소 할 수 없는 결제 입니다."));
+    }
+
+    @Test
     void 잔액을_넘는_취소는_NOT_CANCELABLE_AMOUNT() throws Exception {
         confirm("pay_o", "order_o", 5000).andExpect(status().isOk());
         mvc.perform(post("/v1/payments/pay_o/cancel")

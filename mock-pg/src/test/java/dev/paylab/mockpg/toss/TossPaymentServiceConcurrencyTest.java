@@ -8,6 +8,7 @@ import dev.paylab.mockpg.toss.error.TossErrorCode;
 import dev.paylab.mockpg.toss.error.TossException;
 import dev.paylab.mockpg.toss.repository.TossPaymentRepository;
 import dev.paylab.mockpg.toss.service.TossPaymentService;
+import dev.paylab.mockpg.common.concurrent.KeyedLock;
 import java.time.Clock;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -21,7 +22,7 @@ import org.junit.jupiter.api.Test;
 class TossPaymentServiceConcurrencyTest {
 
     private TossPaymentService newService() {
-        return new TossPaymentService(new TossPaymentRepository(), Clock.systemUTC());
+        return new TossPaymentService(new TossPaymentRepository(10000), new KeyedLock(), Clock.systemUTC());
     }
 
     @Test

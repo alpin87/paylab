@@ -1,33 +1,35 @@
 package dev.paylab.mockpg.toss.repository;
 
+import dev.paylab.mockpg.common.store.BoundedStore;
 import dev.paylab.mockpg.toss.domain.Payment;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.BiFunction;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Repository;
 
-// 저장과 원자성만 책임진다. 규칙(중복 승인·취소 한도)은 서비스가 compute 람다로 넘긴다.
-// paymentKey 단위 compute 직렬화가 이 목 서버의 동시성 보장 지점이다.
+// 저장과 조회만 담당한다. 규칙과 직렬화는 서비스가 KeyedLock 으로 처리한다.
+// 저장소는 상한이 있다 — 상시 구동 시 무한히 쌓여 힙을 채우는 것을 막는다.
 @Repository
 public class TossPaymentRepository {
 
-    private final ConcurrentHashMap<String, Payment> byPaymentKey = new ConcurrentHashMap<>();
-    private final ConcurrentHashMap<String, String> paymentKeyByOrderId = new ConcurrentHashMap<>();
+    private final BoundedStore<Payment> byPaymentKey;
+    private final BoundedStore<String> paymentKeyByOrderId;
 
-    public Payment compute(String paymentKey, BiFunction<String, Payment, Payment> remapping) {
-        Payment result = byPaymentKey.compute(paymentKey, remapping);
-        if (result != null) {
-            paymentKeyByOrderId.put(result.orderId(), paymentKey);
-        }
-        return result;
+    public TossPaymentRepository(@Value("${mockpg.store.capacity:10000}") int capacity) {
+        this.byPaymentKey = new BoundedStore<>(capacity);
+        this.paymentKeyByOrderId = new BoundedStore<>(capacity);
+    }
+
+    public void save(Payment payment) {
+        byPaymentKey.put(payment.paymentKey(), payment);
+        paymentKeyByOrderId.put(payment.orderId(), payment.paymentKey());
     }
 
     public Optional<Payment> findByPaymentKey(String paymentKey) {
-        return Optional.ofNullable(byPaymentKey.get(paymentKey));
+        return byPaymentKey.get(paymentKey);
     }
 
     public Optional<Payment> findByOrderId(String orderId) {
-        return Optional.ofNullable(paymentKeyByOrderId.get(orderId)).map(byPaymentKey::get);
+        return paymentKeyByOrderId.get(orderId).flatMap(byPaymentKey::get);
     }
 
     public void clear() {
